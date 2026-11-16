@@ -83,6 +83,39 @@ test('hosts rewriting preserves airport node entry and custom hosts', () => {
   assert.equal(cfg.proxies[0].server, 'entry.airport.example.net');
   assert.equal(cfg.hosts['node.airport.example.com'], 'entry.airport.example.net');
 });
+test('empty node resolver rewrites hosts for absent, null, scalar and array blanks', () => {
+  for (const mode of ['absent', undefined, null, [], '', '  ', [null, '', '  ']]) {
+    const input = seed();
+    input.hosts['node.airport.example.com'] = 'entry.airport.example.net';
+    if (mode !== 'absent') input.dns = { 'proxy-server-nameserver': mode };
+    const cfg = run(input);
+    assert.equal(cfg.proxies[0].server, 'entry.airport.example.net');
+    assert.equal(cfg.hosts['node.airport.example.com'], 'entry.airport.example.net');
+    references(cfg);
+  }
+});
+test('scalar private resolver remains node-only and prevents unintended hosts rewrite', () => {
+  const input = seed();
+  input.hosts['node.airport.example.com'] = 'entry.airport.example.net';
+  input.dns = {
+    'proxy-server-nameserver': '10.20.0.53',
+    'proxy-server-nameserver-policy': { '+.com': '10.20.0.53' },
+  };
+  const cfg = run(input);
+  assert.equal(cfg.proxies[0].server, 'node.airport.example.com');
+  assert.equal(cfg.dns['nameserver-policy']['node.airport.example.com'], '10.20.0.53');
+  assert(!Object.hasOwn(cfg.dns['nameserver-policy'], '+.com'));
+  assert.deepEqual(cfg.dns['proxy-server-nameserver-policy'], { '+.com': '10.20.0.53' });
+  references(cfg);
+});
+test('scalar loopback resolver retains listen-triggered hosts rewrite', () => {
+  const input = seed();
+  input.hosts['node.airport.example.com'] = 'entry.airport.example.net';
+  input.dns = { listen: '0.0.0.0:53', 'proxy-server-nameserver': '127.0.0.1' };
+  const cfg = run(input);
+  assert.equal(cfg.proxies[0].server, 'entry.airport.example.net');
+  references(cfg);
+});
 test('game/Steam/Telegram custom routes and CN safety net survive merge', () => {
   const cfg = run();
   for (const rule of ['PROCESS-NAME,javaw.exe,直连','PROCESS-NAME,Minecraft.exe,直连','PROCESS-NAME,YuanShen.exe,直连','PROCESS-NAME,steamwebhelper.exe,默认代理','PROCESS-NAME,steam.exe,直连','PROCESS-NAME,Telegram.exe,Telegram','GEOSITE,cn,直连','GEOIP,CN,直连']) assert(cfg.rules.includes(rule), rule);
