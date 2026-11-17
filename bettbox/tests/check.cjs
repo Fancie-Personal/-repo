@@ -198,6 +198,19 @@ test('upstream probes: timeout 5s, automatic-only interval and manual-first orde
   const auto = cfg['proxy-groups'].findIndex(g => g.name.includes('美国') && g.type === 'url-test');
   assert(manual >= 0 && auto > manual);
 });
+test('Emby uses its provider without broadly capturing unrelated emby-labelled sites', () => {
+  const cfg = run();
+  references(cfg);
+  assert(cfg.rules.includes('RULE-SET,emby,Emby'));
+  assert(cfg['proxy-groups'].some(g => g.name === 'Emby'));
+  assert(!cfg.rules.includes('DOMAIN-KEYWORD,emby,Emby'));
+  for (const domain of ['mb3admin.com', 'nubebelle.com']) {
+    assert(!cfg.rules.includes(`DOMAIN-SUFFIX,${domain},Emby`));
+  }
+  const disabled = run(seed(), { Emby: false });
+  references(disabled);
+  assert(!disabled.rules.includes('RULE-SET,emby,Emby'));
+});
 test('mining routes precede Crypto and catch-all rules in full and minimal modes', () => {
   for (const options of [{}, { 极简国内外分流模式: true }]) {
     const cfg = run(seed(), options);

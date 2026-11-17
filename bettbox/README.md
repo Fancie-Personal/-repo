@@ -4,8 +4,8 @@
 
 ## 本次同步
 
-- 合并日期：2026-11-16。
-- 上游提交：[`0951a93`](https://github.com/AIsouler/MyClash/commit/0951a932944ed7fad65ea415b6cb81a555b4295b)（2026-11-15）。
+- 合并日期：2026-11-17。
+- 上游提交：[`f888a03`](https://github.com/AIsouler/MyClash/commit/f888a03f1418153924fd9ffd99df2e8b459af596)（2026-11-16）。
 - 上游原始快照：`upstream/mihomoScript.js`，下次合并可作为三方合并基线。
 - 跟进 GitHub 和家宽节点组、极简模式自动选择、节点与 hosts 匹配优化、群晖直连，以及域名规则优先于服务 IP 兜底。
 - 规则与图标 CDN 跟进上游切换到 Fastly；Emby 改用 bett-rules，移除旧 emos 规则。Fake-IP 使用 `cn` 集合并保留本地例外；QUIC 使用上游新的 `cn` / `cn_ip` 判断，保留本地默认开启。链式代理功能跟进恢复，默认关闭。
@@ -39,7 +39,7 @@ Kryptex 矿池域名 `kryptex.network`（含香港、美国等地区节点）以
 
 ## 验证记录
 
-运行 `node bettbox/tests/check.cjs`：20 项定制检查，包括宽泛机场 DNS 策略隔离、游戏分流、GitHub 和家宽分组、QUIC 开关、极简模式及关闭 Telegram 分组后的引用完整性。
+运行 `node bettbox/tests/check.cjs`：21 项定制检查，包括宽泛机场 DNS 策略隔离、游戏分流、GitHub 和家宽分组、QUIC 开关、极简模式及关闭 Telegram 分组后的引用完整性。
 
 另使用该上游提交的测试套件验证：188 项通过（含原版精简脚本的 90 项），包含 ES2026 检查和真实 QuickJS 运行。上游一项 hosts 测试的两条断言按本分支“保留全部订阅 hosts”的既定行为调整，未改变其他测试预期。
 
@@ -75,3 +75,10 @@ Kryptex 矿池域名 `kryptex.network`（含香港、美国等地区节点）以
 - 保留全部订阅 hosts、精确节点 DNS 隔离、微信进程/媒体直连、国内加密 DNS、TUN/IPv6 及所有个人分流，不更改客户端运行状态。
 - 新增三项针对空解析器、单个私有解析器和 loopback 字符串的回归检查。
 - 本次验证：20 项定制检查、适配既有 hosts 设计后的 188 项上游/ES2026/QuickJS 检查通过。模拟配置使用本地合成规则集通过原生 Mihomo `-t`，验证语法与引用，不代表远程规则内容或真实网络请求已验证。当前真实订阅的新旧输出在节点、组、默认选择、规则、DNS、hosts、TUN、IPv6 和微信进程识别方面完全一致。未更新/重连任何设备或验证微信实际图片上传。
+
+## 2026-11-17 上游增量合并
+
+- 跟进上游缩小 Emby 分流范围：保留 `RULE-SET,emby,Emby` 和原有 Emby 策略组，移除两个独立域名例外 `mb3admin.com`、`nubebelle.com` 以及宽泛的 `DOMAIN-KEYWORD,emby`。不在 Emby 规则集内的相关域名将继续匹配后续规则或代理兜底，不再仅因域名含 emby 就强制进入 Emby 组。
+- 仅移除上游自带的三条 Emby 规则；个人微信、挖矿、游戏、Telegram 规则、节点与策略组、加密 DNS、hosts、TUN/IPv6 和代理兜底保留。
+- 更新上游快照，并增加 Emby 策略范围及关闭分组后的引用完整性检查。
+- 本次验证：21 项定制检查、适配既有 hosts 行为后的 188 项上游/ES2026/QuickJS 检查通过；原生 Mihomo `-t` 使用本地合成规则集校验通过。真实当前订阅新旧输出仅少上述三条 Emby 规则，节点、策略组成员/默认选择、DNS、hosts、TUN、IPv6、微信进程识别及其他规则顺序均一致。未同步设备或验证真实 Emby/微信业务。
