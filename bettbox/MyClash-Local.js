@@ -167,9 +167,11 @@ const localPriorityRules = [
 
 // 广告优先于通用国内分流；个人例外保持在最前面。
 const prefixRules = [
+  'RULE-SET,private_ip,直连,no-resolve',
   // 国内直连
   'RULE-SET,geolocation-cn,直连',
   'RULE-SET,games_cn,直连', // 已包含 steam 下载域名
+  'RULE-SET,games_download_cn,直连',
   'RULE-SET,synology,直连',
   'RULE-SET,nvidia_cn,直连',
   'RULE-SET,apple_cn,直连',
@@ -352,6 +354,12 @@ const baseRuleProviders = {
     url: `${ruleSetBaseUrl}geosite/category-games@cn.mrs`,
     path: './ruleset/category-games@cn.mrs',
     'path-in-bundle': 'geo/geosite/category-games@cn.mrs',
+  },
+  games_download_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${ruleSetBaseUrl}geosite/category-game-platforms-download@cn.mrs`,
+    path: './ruleset/category-game-platforms-download@cn.mrs',
+    'path-in-bundle': 'geo/geosite/category-game-platforms-download@cn.mrs',
   },
   synology: {
     ...ruleProviderCommonDomain,
@@ -1988,6 +1996,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
       'rule-set:douyin': chinaDohDNS,
       'rule-set:cn': chinaDohDNS,
       'rule-set:geolocation-cn': chinaDohDNS,
+      'rule-set:games_download_cn': chinaDohDNS,
       '+.aws-agent.com': chinaDohDNS,
       '+.apt-agent.dev': chinaDohDNS,
       '+.mcpvp.com': chinaDohDNS,

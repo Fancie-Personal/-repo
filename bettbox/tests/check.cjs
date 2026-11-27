@@ -182,6 +182,22 @@ test('upstream priority: local exceptions, ads, domestic domains, domestic IP, s
   assert(position('RULE-SET,private_ip,直连') < position('RULE-SET,google_ip,Google'));
   assert(!run(seed(), { AdBlock: false }).rules.includes('RULE-SET,category-ads,AdBlock'));
 });
+test('private IPs and domestic game downloads match early without changing the fallback', () => {
+  for (const minimal of [false, true]) {
+    const cfg = run(seed(), { 极简国内外分流模式: minimal });
+    const privateIp = cfg.rules.indexOf('RULE-SET,private_ip,直连,no-resolve');
+    const domestic = cfg.rules.indexOf('RULE-SET,geolocation-cn,直连');
+    const downloads = cfg.rules.indexOf('RULE-SET,games_download_cn,直连');
+    const overseas = cfg.rules.indexOf('RULE-SET,geolocation-!cn,默认代理');
+    assert(privateIp > cfg.rules.indexOf('PROCESS-NAME,WeChat,DIRECT'));
+    assert(privateIp < domestic && domestic < downloads && downloads < overseas);
+    assert(cfg.rules.indexOf('RULE-SET,private_ip,直连') > overseas);
+    assert.equal(cfg.rules.at(-1), minimal ? 'MATCH,默认代理' : 'MATCH,漏网之鱼');
+    assert(!cfg.rules.includes('NETWORK,UDP,REJECT'));
+    assert.equal(cfg['rule-providers'].games_download_cn.behavior, 'domain');
+    assert.deepEqual(cfg.dns['nameserver-policy']['rule-set:games_download_cn'], cfg.dns['direct-nameserver']);
+  }
+});
 test('upstream probes: timeout 5s, automatic-only interval and manual-first ordering', () => {
   const cfg = run();
   for (const group of cfg['proxy-groups']) {
