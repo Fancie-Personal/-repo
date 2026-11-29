@@ -70,6 +70,26 @@ test('public DNS is not mistaken for airport private DNS', () => {
   const input = seed(); input.dns = { nameserver: ['https://one.one.one.one/dns-query', 'https://doh.360.cn/dns-query'] };
   assert(!run(input).dns['proxy-server-nameserver-policy']);
 });
+test('new public resolver hosts are filtered without stripping lookalike private resolvers', () => {
+  const input = seed();
+  input.dns = {
+    nameserver: [
+      'https://DNS.SB./dns-query',
+      'https://doh.sb:443/dns-query',
+      'https://doh.sb.airport.example.com/dns-query',
+      'https://resolver.airport.example.com/dns.sb',
+      'https://controld.airport.example.com/dns-query',
+    ],
+  };
+  const cfg = run(input);
+  assert.deepEqual(cfg.dns['nameserver-policy']['node.airport.example.com'], [
+    'https://doh.sb.airport.example.com/dns-query',
+    'https://resolver.airport.example.com/dns.sb',
+    'https://controld.airport.example.com/dns-query',
+  ]);
+  assert(!Object.hasOwn(cfg.dns['nameserver-policy'], '*'));
+  assert.equal(cfg.ntp.interval, 360);
+});
 test('private DNS remains available to node domains', () => {
   const input = seed(); input.dns = { nameserver: ['10.20.0.53'] };
   const cfg = run(input);

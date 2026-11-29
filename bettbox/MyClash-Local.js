@@ -1542,6 +1542,140 @@ const commonDnsList = [
   'dns.apple',
 ];
 
+// 新增公共解析器只匹配服务器地址，避免误过滤包含品牌名的机场私有 DNS。
+const additionalPublicDnsHosts = new Set([
+  // 腾讯 DNSPod（腾讯云）
+  '2402:4e00:1::',
+
+  // OneDNS（微步在线，拦截版/纯净版/家庭版）
+  '2400:7fc0:849e:200::4',
+  '2404:c2c0:85d8:901::4',
+  '2400:7fc0:849e:200::8',
+  '2404:c2c0:85d8:901::8',
+
+  // Quad101（TWNIC，中国台湾）
+  '101.101.101.101',
+  '101.102.103.104',
+  '2001:de4::101',
+  '2001:de4::102',
+
+  // Google Public DNS
+  '2001:4860:4860::6464',
+  '2001:4860:4860::64',
+
+  // Quad9（推荐 Secure / Secured / Unsecured / ECS）
+  '149.112.112.9',
+  '2620:fe::10',
+  '2620:fe::11',
+
+  // Cisco OpenDNS（含 FamilyShield/DoH）
+  '146.112.41.2',
+  '146.112.41.3',
+  '146.112.41.4',
+  '146.112.41.5',
+  '2620:119:fc::2',
+  '2620:119:fc::3',
+  '2620:119:fc::4',
+  '2620:119:fc::5',
+  '2620:0:ccc::2',
+  '2620:0:ccd::2',
+
+  // AdGuard DNS（含家庭版/无过滤版）
+  '94.140.14.140',
+  '94.140.14.141',
+  '2a10:50c0::1:ff',
+  '2a10:50c0::2:ff',
+
+  // Control D（免费解析 0-5 档 + DoH/DoT 引导端点）
+  '76.76.2.1',
+  '76.76.2.2',
+  '76.76.2.3',
+  '76.76.2.4',
+  '76.76.2.5',
+  '76.76.2.11',
+  '76.76.10.1',
+  '76.76.10.2',
+  '76.76.10.3',
+  '76.76.10.4',
+  '76.76.10.5',
+  '76.76.10.11',
+  '2606:1a40::',
+  '2606:1a40::1',
+  '2606:1a40::2',
+  '2606:1a40::3',
+  '2606:1a40::4',
+  '2606:1a40::5',
+  '2606:1a40::11',
+  '2606:1a40:1::',
+  '2606:1a40:1::1',
+  '2606:1a40:1::2',
+  '2606:1a40:1::3',
+  '2606:1a40:1::4',
+  '2606:1a40:1::5',
+  '2606:1a40:1::11',
+
+  // CleanBrowsing（安全/家庭/成人版 IPv6）
+  '2a0d:2a00:1::',
+  '2a0d:2a00:1::1',
+  '2a0d:2a00:2::',
+  '2a0d:2a00:2::1',
+
+  // Yandex DNS（Basic/Safe/Family）
+  '77.88.8.88',
+  '77.88.8.2',
+  '77.88.8.7',
+  '77.88.8.3',
+  '2a02:6b8::feed:bad',
+  '2a02:6b8:0:1::feed:bad',
+  '2a02:6b8::feed:a11',
+  '2a02:6b8:0:1::feed:a11',
+
+  // Mullvad DNS（无过滤/广告/base/extended/family/all，公共服务已于 2026-11 关停，保留历史条目）
+  '194.242.2.3',
+  '194.242.2.4',
+  '194.242.2.5',
+  '194.242.2.6',
+  '194.242.2.9',
+  '2a07:e340::3',
+  '2a07:e340::4',
+  '2a07:e340::5',
+  '2a07:e340::6',
+  '2a07:e340::9',
+
+  // Hurricane Electric
+  'ordns.he.net',
+
+  // DNS.SB
+  '185.222.222.222',
+  '45.11.45.11',
+  '2a09::',
+  '2a11::',
+  'dns.sb',
+  'doh.sb',
+
+  // Level3 / Lumen
+  '4.2.2.1',
+  '4.2.2.2',
+  '4.2.2.3',
+  '4.2.2.4',
+  '4.2.2.5',
+  '4.2.2.6',
+
+  // Comodo Secure DNS
+  '8.26.56.26',
+  '8.20.247.20',
+
+  // Neustar UltraDNS（原 Verisign Public DNS，2020-12 转让至 Neustar）
+  '64.6.64.6',
+  '64.6.65.6',
+
+  // Oracle OCI Recursive DNS（原 Dyn）
+  '216.146.35.35',
+  '216.146.36.36',
+
+  'dns.apple',
+]);
+
 // 预编译公共 DNS 正则
 const commonDnsRegex = new RegExp(
   commonDnsList.map((dns) => dns.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
@@ -1882,7 +2016,9 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
     const value = String(dns).trim().toLowerCase();
     if (value === 'system' || value === 'system://') return true;
 
-    return commonDnsRegex.test(value);
+    const host = value.match(/^(?:[a-z][a-z\d+.-]*:\/\/)?(\[[^\]]+\]|[^/?:]+)(?::\d+)?(?=[/?]|$)/)?.[1];
+    const address = (host ?? value).replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    return additionalPublicDnsHosts.has(address) || commonDnsRegex.test(value);
   };
 
   const privateDNS = [
@@ -2087,7 +2223,7 @@ function main(config) {
     'write-to-system': false,
     server: 'ntp.aliyun.com',
     port: 123,
-    interval: 60,
+    interval: 360,
   };
 
   // 保留本机既有 system 栈；strict-route 防止 Windows 多宿主 DNS 绕过。
