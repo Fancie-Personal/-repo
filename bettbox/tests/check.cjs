@@ -114,6 +114,31 @@ test('empty node resolver rewrites hosts for absent, null, scalar and array blan
     references(cfg);
   }
 });
+test('partial node policy extends only to eligible node domains', () => {
+  const input = seed();
+  input.proxies = ['source.edge.example.net', 'other.edge.example.net', 'dedicated.edge.example.net']
+    .map((server, index) => ({ ...input.proxies[0], name: 'US Test ' + index, server }));
+  input.hosts = { 'source.edge.example.net': 'mapped.cdn.example.net' };
+  input.dns = {
+    nameserver: '10.1.0.53',
+    'proxy-server-nameserver': ['10.2.0.53'],
+    'proxy-server-nameserver-policy': {
+      'source.edge.example.net': 'udp://127.0.0.1:7874',
+      '+.dedicated.edge.example.net': ['10.3.0.53'],
+    },
+  };
+  const output = run(input);
+  const policy = output.dns['nameserver-policy'];
+  assert(output.proxies.some(proxy => proxy.server === 'mapped.cdn.example.net'));
+  assert(!output.proxies.some(proxy => proxy.server === 'source.edge.example.net'));
+  assert.equal(output.hosts['source.edge.example.net'], 'mapped.cdn.example.net');
+  assert.deepEqual(policy['other.edge.example.net'], ['10.2.0.53']);
+  assert.deepEqual(policy['dedicated.edge.example.net'], ['10.3.0.53']);
+  for (const key of ['source.edge.example.net', 'mapped.cdn.example.net', '+.dedicated.edge.example.net', '*']) {
+    assert(!Object.hasOwn(policy, key));
+  }
+  references(output);
+});
 test('scalar private resolver remains node-only and prevents unintended hosts rewrite', () => {
   const input = seed();
   input.hosts['node.airport.example.com'] = 'entry.airport.example.net';

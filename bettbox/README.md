@@ -4,8 +4,8 @@
 
 ## 本次同步
 
-- 合并日期：2026-11-30。
-- 上游提交：[`80c5747`](https://github.com/AIsouler/MyClash/commit/80c5747608f2f1a55c5d98009a54606eeb091f81)。
+- 合并日期：2026-12-01。
+- 上游提交：[`f249621`](https://github.com/AIsouler/MyClash/commit/f249621dd30a17157ae30e504ec176b84a0fdd73)。
 - 上游原始快照：`upstream/mihomoScript.js`，下次合并可作为三方合并基线。
 - 跟进 GitHub 和家宽节点组、极简模式自动选择、节点与 hosts 匹配优化、群晖直连，以及域名规则优先于服务 IP 兜底。
 - 规则与图标 CDN 跟进上游切换到 Fastly；Emby 改用 bett-rules，移除旧 emos 规则。Fake-IP 使用 `cn` 集合并保留本地例外；QUIC 使用上游新的 `cn` / `cn_ip` 判断，保留本地默认开启。链式代理功能跟进恢复，默认关闭。
@@ -39,9 +39,9 @@ Kryptex 矿池域名 `kryptex.network`（含香港、美国等地区节点）以
 
 ## 验证记录
 
-运行 `node bettbox/tests/check.cjs`：23 项定制检查，包括宽泛机场 DNS 策略隔离、游戏分流、GitHub 和家宽分组、QUIC 开关、极简模式及关闭 Telegram 分组后的引用完整性。
+运行 `node bettbox/tests/check.cjs`：24 项定制检查，包括宽泛机场 DNS 策略隔离、游戏分流、GitHub 和家宽分组、QUIC 开关、极简模式及关闭 Telegram 分组后的引用完整性。
 
-另使用该上游提交的测试套件验证：188 项通过（含原版精简脚本的 90 项），包含 ES2026 检查和真实 QuickJS 运行。上游一项 hosts 测试的两条断言按本分支“保留全部订阅 hosts”的既定行为调整，未改变其他测试预期。
+另使用该上游提交的测试套件验证：206 项通过，包含 ES2026 检查和真实 QuickJS 运行。上游一项 hosts 测试的两条断言按本分支“保留全部订阅 hosts”的既定行为调整，未改变其他测试预期。
 
 历史发布中的模拟订阅配置曾通过官方 Mihomo v1.19.32 的 `-t` 校验。此前发布中核验过该内核发布包的 SHA-256，以及两处国外 IP DoH 经 Bettbox、两处国内 IP DoH 直连的 HTTPS 连通性。这些结果不代替应用更新后的全机泄漏测试。
 
@@ -103,3 +103,10 @@ Kryptex 矿池域名 `kryptex.network`（含香港、美国等地区节点）以
 - 上游将 Cloudflare DoH 改为裸 IP `1.1.1.1#默认代理`（明文 DNS 经代理），并删除 `cloudflare-dns.com` 的默认 hosts 映射。
 - 本分支保留现有的 IP DoH、显式代理出站和 hosts 映射。仅更新上游基线与记录，发布脚本逐字节一致，生成配置行为保持原样。
 - 本次验证：23 项定制检查通过。原版与适配版上游套件各通过 188 项，包含 ES2026 和 QuickJS。适配仅涉及本地完整脚本的两条 hosts 断言。Mihomo v1.19.33 使用既有测试配置和本地规则集通过 `-t`。本次未同步设备或实测微信。
+
+## 2026-12-01 上游增量合并
+
+- 节点解析器与策略成对读取。订阅提供 `proxy-server-nameserver` 时使用对应的 `proxy-server-nameserver-policy`，否则从业务 DNS 字段提取节点专用配置。缺少专属策略时按节点域名补齐。
+- 跟进本地监听识别与订阅 hosts 改写。保留全部原始 hosts、公共解析器地址精确匹配和业务 DNS 的节点域名隔离。国内直连 IP DoH、国外代理 IP DoH 及微信分流沿用原有设置。
+- 24 项定制检查通过，包含混合策略下的节点补齐及业务 DNS 隔离。原版与适配版上游套件各通过 206 项，包含 ES2026 和 QuickJS。两条 hosts 断言仅对本地完整脚本按既有设计适配。
+- Mihomo v1.19.33 使用新生成的测试配置和本地规则集通过 `-t`。当前订阅在完整与极简模式下的前后生成结果一致。未同步设备或实测微信。
