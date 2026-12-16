@@ -48,7 +48,7 @@ test('minimal mode: Telegram falls back to default proxy', () => {
 });
 test('Telegram group disabled: no dangling reference', () => references(run(seed(), { Telegram: false })));
 test('all service options disabled: DNS still has every provider', () => {
-  const keys = ['FCM','YouTube','Google','AI','GitHub','Microsoft','Apple','Telegram','Steam','TikTok','Twitter','Meta','Line','Netflix','Emby','PikPak','Spotify','Crypto','PayPal','Patreon','EHentai','AdBlock'];
+  const keys = ['FCM','YouTube','Google','AI','GitHub','Microsoft','Apple','Telegram','Steam','TikTok','Twitter','Reddit','Meta','Line','Netflix','Emby','PikPak','Spotify','Crypto','PayPal','Patreon','EHentai','AdBlock'];
   references(run(seed(), Object.fromEntries(keys.map(k => [k, false]))));
 });
 test('general queries stay on IP DoH via proxy, with no direct fallback', () => {
@@ -120,6 +120,7 @@ test('partial node policy extends only to eligible node domains', () => {
     .map((server, index) => ({ ...input.proxies[0], name: 'US Test ' + index, server }));
   input.hosts = { 'source.edge.example.net': 'mapped.cdn.example.net' };
   input.dns = {
+    listen: '0.0.0.0:7874',
     nameserver: '10.1.0.53',
     'proxy-server-nameserver': ['10.2.0.53'],
     'proxy-server-nameserver-policy': {
@@ -138,6 +139,49 @@ test('partial node policy extends only to eligible node domains', () => {
     assert(!Object.hasOwn(policy, key));
   }
   references(output);
+});
+test('listener rewrites require matching host and port, including equivalent IPv6 forms', () => {
+  const node = 'node.airport.example.com';
+  const mapped = 'entry.airport.example.net';
+  for (const [listen, resolver, expected] of [
+    [undefined, 'udp://127.0.0.1:7874', node],
+    ['0.0.0.0:53', 'udp://127.0.0.1:7874', node],
+    ['10.0.0.1:53', 'udp://10.0.0.1:5353', node],
+    ['[::]:7874', 'udp://[0:0:0:0:0:0:0:1]:7874', mapped],
+    ['[::1]:7874', 'udp://[::1]:53', node],
+  ]) {
+    const input = seed();
+    input.hosts[node] = mapped;
+    input.dns = { listen, 'proxy-server-nameserver': resolver };
+    const cfg = run(input);
+    assert.equal(cfg.proxies[0].server, expected);
+    if (expected === node) assert.deepEqual(cfg.dns['nameserver-policy'][node], [resolver]);
+    else assert(!Object.hasOwn(cfg.dns['nameserver-policy'], mapped));
+  }
+});
+test('node resolvers and policies stay paired and exclude obsolete mixed listeners', () => {
+  const input = seed();
+  const node = input.proxies[0].server;
+  input.dns = {
+    listen: '0.0.0.0:7874',
+    nameserver: ['10.1.0.53'],
+    'nameserver-policy': { [node]: '10.1.0.54' },
+    'proxy-server-nameserver': ['10.2.0.53'],
+  };
+  const cfg = run(input);
+  assert.deepEqual(cfg.dns['nameserver-policy'][node], ['10.2.0.53']);
+  assert.deepEqual(cfg.dns['proxy-server-nameserver-policy'], { [node]: ['10.2.0.53'] });
+  input.dns['proxy-server-nameserver-policy'] = { [node]: ['udp://127.0.0.1:7874', '10.2.0.54'] };
+  const mixed = run(input);
+  assert.equal(mixed.proxies[0].server, node);
+  assert(!Object.hasOwn(mixed.dns['nameserver-policy'], node));
+  assert(!mixed.dns['proxy-server-nameserver-policy']);
+});
+test('public IPv6 resolvers normalize and resolver paths do not determine provider identity', () => {
+  const input = seed();
+  const privateUrl = 'https://resolver.example.org/alidns?tag=doh.pub';
+  input.dns = { nameserver: [privateUrl, 'https://[2001:4860:4860:0:0:0:0:8888]/dns-query'] };
+  assert.deepEqual(run(input).dns['nameserver-policy'][input.proxies[0].server], [privateUrl]);
 });
 test('scalar private resolver remains node-only and prevents unintended hosts rewrite', () => {
   const input = seed();
@@ -237,8 +281,12 @@ test('private IPs and domestic game downloads match early without changing the f
     assert(privateIp > cfg.rules.indexOf('PROCESS-NAME,WeChat,DIRECT'));
     assert(privateIp < domestic && domestic < downloads && downloads < overseas);
     assert(cfg.rules.indexOf('RULE-SET,private_ip,直连') > overseas);
-    assert.equal(cfg.rules.at(-1), minimal ? 'MATCH,默认代理' : 'MATCH,漏网之鱼');
-    assert(!cfg.rules.includes('NETWORK,UDP,REJECT'));
+    assert.deepEqual(cfg.rules.slice(-2), [
+      minimal ? 'MATCH,默认代理' : 'MATCH,漏网之鱼',
+      'NETWORK,UDP,REJECT',
+    ]);
+    assert.equal(cfg.rules.filter(rule => rule.startsWith('MATCH,')).length, 1);
+    assert.equal(cfg.rules.indexOf('NETWORK,UDP,REJECT'), cfg.rules.length - 1);
     assert.equal(cfg['rule-providers'].games_download_cn.behavior, 'domain');
     assert.deepEqual(cfg.dns['nameserver-policy']['rule-set:games_download_cn'], cfg.dns['direct-nameserver']);
   }

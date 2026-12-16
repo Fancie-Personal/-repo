@@ -1,0 +1,55 @@
+--- a/Test/suites/integration.js
++++ b/Test/suites/integration.js
+@@ -16,6 +16,7 @@
+  */
+ function runIntegrationTests(h, api, fx, loadScript, script) {
+   const scriptFile = script.file;
++  const localProfile = scriptFile === 'Script/mihomoScript.js';
+   // ---------------- 节点过滤与标准化 ----------------
+   h.section('集成测试 · 节点过滤与标准化');
+   h.test('节点过滤与标准化：剔除无效节点、保留有效节点并补国旗', () => {
+@@ -110,7 +111,7 @@
+     // 相同 DNS 的节点域名按后缀压缩为一条规则；两侧的私有 DNS 都参与，并统一剥离 # 后缀
+     const policy = out.dns['proxy-server-nameserver-policy'];
+     h.assertDeep(policy['.example.com'], [
+-      'https://private.example-dns.com/dns-query',
++      ...(localProfile ? [] : ['https://private.example-dns.com/dns-query']),
+       'https://private-proxy.example-dns.com/dns-query',
+     ]);
+     h.assert(!('hk1.example.com' in policy), '压缩后不应保留冗余的精确子域规则');
+@@ -188,7 +189,7 @@
+     const out = api.main(cfg);
+     // hk1.example.com 被 hosts 映射为 IP（10.0.0.1）后不再匹配节点域名 → 被排除
+     h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+-      'jp1.example.com': 'https://private-ns.example-dns.com/dns-query',
++      ...(localProfile ? {} : { 'jp1.example.com': 'https://private-ns.example-dns.com/dns-query' }),
+       '+.example.com': ['https://other-dns.com/dns-query'],
+     });
+   });
+@@ -241,8 +242,13 @@
+     const out = api.main(fx.typicalSubscription());
+     const p = out.proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转');
+     h.assertEqual(p.server, '10.0.0.1', 'hosts 映射的节点 server 应被改写');
+-    h.assert(!('hk1.example.com' in out.hosts), '映射后的节点 hosts 不应复制到新配置');
+-    h.assert(!('www.unrelated.com' in out.hosts), '无关 hosts 应被过滤');
++    if (localProfile) {
++      h.assertDeep(out.hosts['hk1.example.com'], ['10.0.0.1']);
++      h.assertDeep(out.hosts['www.unrelated.com'], ['10.0.0.3']);
++    } else {
++      h.assert(!('hk1.example.com' in out.hosts), '映射后的节点 hosts 不应复制到新配置');
++      h.assert(!('www.unrelated.com' in out.hosts), '无关 hosts 应被过滤');
++    }
+   });
+   h.test('fake-ip-filter 保留匹配条目并过滤无关条目', () => {
+     // 节点域名（精确/后缀/通配）保留，无关条目与 rule-set 被过滤，默认条目置于头部
+@@ -446,7 +452,9 @@
+       'proxy-server-nameserver': ['https://ns-proxy-private.example.com/dns-query'],
+     };
+     h.assertDeep(api.main(cfg).dns['proxy-server-nameserver-policy'], {
+-      '.example.com': ['https://ns-private.example.com/dns-query', 'https://ns-proxy-private.example.com/dns-query'],
++      '.example.com': localProfile
++        ? ['https://ns-proxy-private.example.com/dns-query']
++        : ['https://ns-private.example.com/dns-query', 'https://ns-proxy-private.example.com/dns-query'],
+     });
+   });
+   h.test('policy 条目需只有 1 条 DNS 才触发改写，远程 DoH 策略原样保留', () => {
