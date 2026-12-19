@@ -42,7 +42,7 @@
    });
    h.test('fake-ip-filter 保留匹配条目并过滤无关条目', () => {
      // 节点域名（精确/后缀/通配）保留，无关条目与 rule-set 被过滤，默认条目置于头部
-@@ -446,7 +452,9 @@
+@@ -453,7 +459,9 @@
        'proxy-server-nameserver': ['https://ns-proxy-private.example.com/dns-query'],
      };
      h.assertDeep(api.main(cfg).dns['proxy-server-nameserver-policy'], {
@@ -53,3 +53,79 @@
      });
    });
    h.test('policy 条目需只有 1 条 DNS 才触发改写，远程 DoH 策略原样保留', () => {
+@@ -550,11 +558,19 @@
+     h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+     h.assertEqual(dnsTestServer(out, 'node_2'), 'real.example_2.com');
+     h.assertEqual(dnsTestServer(out, 'node_3'), 'real.example_3.com');
+-    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+-      'real.example_1.com': [private1, private2],
+-      'real.example_2.com': [private1, private2],
+-      'real.example_3.com': [private1, private2],
+-    });
++    if (localProfile) {
++      h.assert(!('real.example_1.com' in out.dns['nameserver-policy']), '映射目标不继承私有 DNS');
++      h.assert(!('proxy-server-nameserver-policy' in out.dns), '映射目标不继承业务解析器');
++      for (const host of ['real.example_2.com', 'real.example_3.com']) {
++        h.assert(!(host in out.dns['nameserver-policy']), '映射目标不应被补入私有解析策略');
++      }
++    } else {
++      h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
++        'real.example_1.com': [private1, private2],
++        'real.example_2.com': [private1, private2],
++        'real.example_3.com': [private1, private2],
++      });
++    }
+   });
+   h.test('dns_test 场景四：本地策略 + 远程私有策略 + hosts 映射 → 仅保留非本地私有策略', () => {
+     const out = api.main(fx.dnsHostsTestSubscriptions().case4);
+@@ -570,22 +586,40 @@
+     h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+     h.assertEqual(dnsTestServer(out, 'node_2'), 'real.example_2.com');
+     h.assertEqual(dnsTestServer(out, 'node_3'), 'real.example_3.com');
+-    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+-      'real.example_1.com': [private1, private2],
+-      'real.example_2.com': [private1, private2],
+-      'real.example_3.com': [private1, private2],
+-    });
++    if (localProfile) {
++      h.assert(!('real.example_1.com' in out.dns['nameserver-policy']), '映射目标不继承私有 DNS');
++      h.assert(!('proxy-server-nameserver-policy' in out.dns), '映射目标不继承业务解析器');
++      for (const host of ['real.example_2.com', 'real.example_3.com']) {
++        h.assert(!(host in out.dns['nameserver-policy']), '映射目标不应被补入私有解析策略');
++      }
++    } else {
++      h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
++        'real.example_1.com': [private1, private2],
++        'real.example_2.com': [private1, private2],
++        'real.example_3.com': [private1, private2],
++      });
++    }
+   });
+   h.test('dns_test 场景六：policy 部分节点指向本地回环 → 使用 nameserver 与 psn 合并后的私有 DNS', () => {
+     const out = api.main(fx.dnsHostsTestSubscriptions().case6);
+     h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+     h.assertEqual(dnsTestServer(out, 'node_2'), 'fake.example_2.com');
+     h.assertEqual(dnsTestServer(out, 'node_3'), 'fake.example_3.com');
+-    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+-      'real.example_1.com': [private2, private1],
+-      'fake.example_2.com': [private2, private1],
+-      'fake.example_3.com': [private2, private1],
+-    });
++    if (localProfile) {
++      h.assert(!('real.example_1.com' in out.dns['nameserver-policy']), '映射目标不继承私有 DNS');
++      h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
++        'fake.example_2.com': [private1],
++        'fake.example_3.com': [private1],
++      });
++      h.assertDeep(out.dns['nameserver-policy']['fake.example_2.com'], [private1]);
++      h.assertDeep(out.dns['nameserver-policy']['fake.example_3.com'], [private1]);
++    } else {
++      h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
++        'real.example_1.com': [private2, private1],
++        'fake.example_2.com': [private2, private1],
++        'fake.example_3.com': [private2, private1],
++      });
++    }
+   });
+   h.test('dns_test 场景七：仅存在 hosts 映射 → 映射域名改写为域名，映射 IP 改写为 IP', () => {
+     const out = api.main(fx.dnsHostsTestSubscriptions().case7);
