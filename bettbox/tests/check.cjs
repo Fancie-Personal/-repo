@@ -183,6 +183,17 @@ test('public IPv6 resolvers normalize and resolver paths do not determine provid
   input.dns = { nameserver: [privateUrl, 'https://[2001:4860:4860:0:0:0:0:8888]/dns-query'] };
   assert.deepEqual(run(input).dns['nameserver-policy'][input.proxies[0].server], [privateUrl]);
 });
+test('infer no loopback DNS from ordinary resolvers and preserve independent node DNS', () => {
+  const local = 'udp://[::ffff:127.0.0.2]:5353';
+  const input = seed();
+  input.dns = { listen: '0.0.0.0:7874', nameserver: [local, '10.1.0.53'] };
+  const node = input.proxies[0].server;
+  assert.deepEqual(run(input).dns['nameserver-policy'][node], ['10.1.0.53']);
+  input.dns['proxy-server-nameserver'] = [local];
+  assert.deepEqual(run(input).dns['nameserver-policy'][node], [local]);
+  input.dns.listen = '0.0.0.0:5353';
+  assert(!Object.hasOwn(run(input).dns['nameserver-policy'], node));
+});
 test('scalar private resolver remains node-only and prevents unintended hosts rewrite', () => {
   const input = seed();
   input.hosts['node.airport.example.com'] = 'entry.airport.example.net';

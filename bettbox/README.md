@@ -4,8 +4,8 @@
 
 ## 本次同步
 
-- 合并日期：2026-12-20。
-- 上游提交：[`7ff107c`](https://github.com/AIsouler/MyClash/commit/7ff107c4b8c5adc21ddbbbca58366644b6143e17)。
+- 合并日期：2026-12-22。
+- 上游提交：[`1dca9ad`](https://github.com/AIsouler/MyClash/commit/1dca9adaeda09a003e5daa640d859a843a359628)。
 - 上游原始快照：`upstream/mihomoScript.js`，下次合并可作为三方合并基线。
 - 跟进 GitHub 和家宽节点组、极简模式自动选择、节点与 hosts 匹配优化、群晖直连，以及域名规则优先于服务 IP 兜底。
 - 规则与图标 CDN 跟进上游切换到 Fastly；Emby 改用 bett-rules，移除旧 emos 规则。Fake-IP 使用 `cn` 集合并保留本地例外；QUIC 使用上游新的 `cn` / `cn_ip` 判断，保留本地默认开启。链式代理功能跟进恢复，默认关闭。
@@ -39,9 +39,9 @@ Kryptex 矿池域名 `kryptex.network`（含香港、美国等地区节点）以
 
 ## 验证记录
 
-运行 `node bettbox/tests/check.cjs`：27 项定制检查，包括宽泛机场 DNS 策略隔离、游戏分流、GitHub 和家宽分组、QUIC 开关、极简模式及关闭 Telegram 分组后的引用完整性。
+运行 `node bettbox/tests/check.cjs`：28 项定制检查，包括宽泛机场 DNS 策略隔离、游戏分流、GitHub 和家宽分组、QUIC 开关、极简模式及关闭 Telegram 分组后的引用完整性。
 
-使用上方基线的测试套件，原版与本地适配版各通过 420 项检查，包含 Node.js 和 QuickJS。该版上游套件已移除独立的 ES2026 静态检查，本次未运行该项。本地适配仅针对完整脚本的 7 个用例，涉及 6 个节点 DNS 用例及 1 个保留 hosts 的用例。其余脚本使用原版预期。
+使用上方基线的测试套件，原版与本地适配版各通过 446 项检查，包含 Node.js 和 QuickJS。该版上游套件已移除独立的 ES2026 静态检查，本次未运行该项。本地适配仅针对完整脚本的 7 个用例，涉及 6 个节点 DNS 用例及 1 个保留 hosts 的用例。其余脚本使用原版预期。
 
 复核时在独立的上游检出目录先运行 `node Test/run-tests.js`，然后将本仓库的 `bettbox/MyClash-Local.js` 复制为该目录的 `Script/mihomoScript.js`，用 `git apply` 应用本仓库的 [测试预期补丁](tests/upstream-expectations.patch)，再运行同一套测试。补丁适用于上方基线，上游用例变化时需复核每处差异。
 
@@ -132,3 +132,9 @@ Kryptex 矿池域名 `kryptex.network`（含香港、美国等地区节点）以
 
 - 跟进上游对地区、倍率、家宽、自建节点组及 DNS 内部变量的重命名。合并时沿用本地加密解析器、节点 DNS 的成对选择和精确域名隔离，保留 GEO 与 UDP 兜底。
 - 27 项本地检查通过。原版与按既有补丁适配的上游套件各通过 420 项，含 8 项 QuickJS。Mihomo v1.19.33 使用测试节点和本地规则集通过完整、极简模式的配置校验。当前订阅和 8 组模拟输入在两种模式下的新旧生成结果均一致，未进行客户端网络实测。
+
+## 2026-12-22 探测地址与回环 DNS
+
+- 探测地址改用 `https://captive.apple.com`。自动选择和负载均衡组以小写 `direct` 排除直连类型，节点筛选同时识别内置 `dns` 类型。
+- 从普通解析器列表提取节点 DNS 时排除回环地址，覆盖 IPv4 映射的 IPv6 写法。订阅显式指定的独立节点解析器仍按监听地址和端口判断。保留本地四条直连例外，涉及 fsend.cn、NVIDIA 下载、hdslb.com、ctaiot.com。
+- 28 项本地检查通过。上游原版及按既有预期补丁适配的套件各通过 446 项，包含 8 项 QuickJS 检查。Mihomo v1.19.33 使用模拟节点和本地合成规则集通过两种模式的配置检查。当前订阅及 8 组模拟输入的输出差异仅涉及探测地址和直连类型拼写。未实测客户端业务流量。
