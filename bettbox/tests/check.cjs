@@ -318,6 +318,39 @@ test('upstream probes: timeout 5s, automatic-only interval and manual-first orde
   const auto = cfg['proxy-groups'].findIndex(g => g.name.includes('美国') && g.type === 'url-test');
   assert(manual >= 0 && auto > manual);
 });
+test('full mode preserves the local load-balancing group without changing default selections', () => {
+  const input = () => ({
+    proxies: [
+      { name: 'US A', type: 'socks5', server: '192.0.2.1', port: 1080 },
+      { name: 'HK B', type: 'socks5', server: '192.0.2.2', port: 1080 },
+    ],
+  });
+  const full = run(input());
+  const disabled = run(input(), { 负载均衡: false });
+  const minimal = run(input(), { 极简国内外分流模式: true });
+  for (const cfg of [full, disabled, minimal]) references(cfg);
+  const group = (cfg, name) => cfg['proxy-groups'].find(g => g.name === name);
+  const balance = group(full, '负载均衡');
+  assert.equal(balance.type, 'load-balance');
+  assert.equal(balance.strategy, 'sticky-sessions');
+  assert.equal(balance.hidden, true);
+  assert.equal(balance['exclude-type'], 'direct');
+  assert.deepEqual(balance.proxies, ['🇺🇸 US A', '🇭🇰 HK B']);
+  assert.deepEqual(balance.proxies, full.proxies.filter(p => p.type !== 'direct').map(p => p.name));
+  for (const name of ['GLOBAL', '默认代理', 'AI', 'GitHub', 'Telegram']) {
+    const enabled = group(full, name);
+    const off = group(disabled, name);
+    assert.equal(enabled.proxies.filter(p => p === '负载均衡').length, 1);
+    assert.deepEqual(enabled.proxies.filter(p => p !== '负载均衡'), off.proxies);
+    assert.equal(enabled['default-selected'] ?? enabled.proxies[0], off['default-selected'] ?? off.proxies[0]);
+  }
+  for (const cfg of [disabled, minimal]) {
+    assert(!group(cfg, '负载均衡'));
+    assert(!cfg['proxy-groups'].some(g => g.proxies.includes('负载均衡')));
+  }
+  assert.deepEqual(full.rules, disabled.rules);
+  assert.deepEqual(full.dns, disabled.dns);
+});
 test('Emby uses its provider without broadly capturing unrelated emby-labelled sites', () => {
   const cfg = run();
   references(cfg);
