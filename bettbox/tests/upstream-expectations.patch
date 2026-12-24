@@ -1,33 +1,28 @@
+diff --git a/Test/suites/integration.js b/Test/suites/integration.js
+index 8e919b8..900971a 100644
 --- a/Test/suites/integration.js
 +++ b/Test/suites/integration.js
-@@ -16,6 +16,7 @@
-  */
+@@ -33,4 +33,5 @@ const proxyNames = (proxies) => proxies.map((p) => p.name);
  function runIntegrationTests(h, api, fx, loadScript, script) {
    const scriptFile = script.file;
 +  const localProfile = scriptFile === 'Script/mihomoScript.js';
    // ---------------- 节点过滤与标准化 ----------------
    h.section('集成测试 · 节点过滤与标准化');
-   h.test('节点过滤与标准化：剔除无效节点、保留有效节点并补国旗', () => {
-@@ -110,7 +111,7 @@
-     // 相同 DNS 的节点域名按后缀压缩为一条规则；两侧的私有 DNS 都参与，并统一剥离 # 后缀
+@@ -157,5 +158,5 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
      const policy = out.dns['proxy-server-nameserver-policy'];
      h.assertDeep(policy['.example.com'], [
 -      'https://private.example-dns.com/dns-query',
 +      ...(localProfile ? [] : ['https://private.example-dns.com/dns-query']),
        'https://private-proxy.example-dns.com/dns-query',
      ]);
-     h.assert(!('hk1.example.com' in policy), '压缩后不应保留冗余的精确子域规则');
-@@ -188,7 +189,7 @@
-     const out = api.main(cfg);
+@@ -235,5 +236,5 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
      // hk1.example.com 被 hosts 映射为 IP（10.0.0.1）后不再匹配节点域名 → 被排除
      h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
 -      'jp1.example.com': 'https://private-ns.example-dns.com/dns-query',
 +      ...(localProfile ? {} : { 'jp1.example.com': 'https://private-ns.example-dns.com/dns-query' }),
        '+.example.com': ['https://other-dns.com/dns-query'],
      });
-   });
-@@ -241,8 +242,13 @@
-     const out = api.main(fx.typicalSubscription());
+@@ -288,6 +289,11 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
      const p = out.proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转');
      h.assertEqual(p.server, '10.0.0.1', 'hosts 映射的节点 server 应被改写');
 -    h.assert(!('hk1.example.com' in out.hosts), '映射后的节点 hosts 不应复制到新配置');
@@ -41,9 +36,7 @@
 +    }
    });
    h.test('fake-ip-filter 保留匹配条目并过滤无关条目', () => {
-     // 节点域名（精确/后缀/通配）保留，无关条目与 rule-set 被过滤，默认条目置于头部
-@@ -453,7 +459,9 @@
-       'proxy-server-nameserver': ['https://ns-proxy-private.example.com/dns-query'],
+@@ -500,5 +506,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
      };
      h.assertDeep(api.main(cfg).dns['proxy-server-nameserver-policy'], {
 -      '.example.com': ['https://ns-private.example.com/dns-query', 'https://ns-proxy-private.example.com/dns-query'],
@@ -52,9 +45,7 @@
 +        : ['https://ns-private.example.com/dns-query', 'https://ns-proxy-private.example.com/dns-query'],
      });
    });
-   h.test('policy 条目需只有 1 条 DNS 才触发改写，远程 DoH 策略原样保留', () => {
-@@ -550,11 +558,19 @@
-     h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+@@ -621,9 +629,17 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
      h.assertEqual(dnsTestServer(out, 'node_2'), 'real.example_2.com');
      h.assertEqual(dnsTestServer(out, 'node_3'), 'real.example_3.com');
 -    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
@@ -77,9 +68,7 @@
 +    }
    });
    h.test('dns_test 场景四：本地策略 + 远程私有策略 + hosts 映射 → 仅保留非本地私有策略', () => {
-     const out = api.main(fx.dnsHostsTestSubscriptions().case4);
-@@ -570,22 +586,40 @@
-     h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+@@ -641,9 +657,17 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
      h.assertEqual(dnsTestServer(out, 'node_2'), 'real.example_2.com');
      h.assertEqual(dnsTestServer(out, 'node_3'), 'real.example_3.com');
 -    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
@@ -102,8 +91,7 @@
 +    }
    });
    h.test('dns_test 场景六：policy 部分节点指向本地回环 → 使用 nameserver 与 psn 合并后的私有 DNS', () => {
-     const out = api.main(fx.dnsHostsTestSubscriptions().case6);
-     h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+@@ -652,9 +676,19 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
      h.assertEqual(dnsTestServer(out, 'node_2'), 'fake.example_2.com');
      h.assertEqual(dnsTestServer(out, 'node_3'), 'fake.example_3.com');
 -    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
@@ -128,4 +116,40 @@
 +    }
    });
    h.test('dns_test 场景七：仅存在 hosts 映射 → 映射域名改写为域名，映射 IP 改写为 IP', () => {
-     const out = api.main(fx.dnsHostsTestSubscriptions().case7);
+@@ -723,5 +757,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
+       h.assertDeep(
+         policy[key],
+-        [`1.1.1.1#${groupName}`, `https://dns.google/dns-query#${groupName}`],
++        localProfile
++          ? [`https://1.1.1.1/dns-query#${groupName}`, `https://8.8.8.8/dns-query#${groupName}`]
++          : [`1.1.1.1#${groupName}`, `https://dns.google/dns-query#${groupName}`],
+         `${key} 应使用对应分流组代理解析`,
+       );
+@@ -747,5 +783,11 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
+       h.assert(!('rule-set:google' in policy), '关闭 Google 分流组后不应写入对应规则集策略');
+       h.assert(!('google' in out['rule-providers']), '关闭 Google 分流组后不应生成对应规则集');
+-      h.assertDeep(policy['rule-set:cn'], ['223.5.5.5#DIRECT', '119.29.29.29#DIRECT'], 'cn 策略应保持不变');
++      h.assertDeep(
++        policy['rule-set:cn'],
++        localProfile
++          ? ['https://223.5.5.5/dns-query#DIRECT', 'https://1.12.12.12/dns-query#DIRECT']
++          : ['223.5.5.5#DIRECT', '119.29.29.29#DIRECT'],
++        'cn 策略应保持不变',
++      );
+     }),
+   );
+@@ -753,5 +795,13 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
+     withOptions(api, { 极简国内外分流模式: true }, () => {
+       const out = api.main(fx.typicalSubscription());
+-      h.assertDeep(Object.keys(out.dns['nameserver-policy']), ['*', 'rule-set:private', 'rule-set:cn']);
++      const keys = Object.keys(out.dns['nameserver-policy']);
++      if (localProfile) {
++        h.assert(keys.includes('rule-set:private') && keys.includes('rule-set:cn'), '应保留本地直连解析策略');
++        for (const [providerName] of [...splitGroupDomainProviders, ...directGroupDomainProviders]) {
++          h.assert(!keys.includes(`rule-set:${providerName}`), `极简模式不应写入分流组 ${providerName} 的 DNS 策略`);
++        }
++      } else {
++        h.assertDeep(keys, ['*', 'rule-set:private', 'rule-set:cn']);
++      }
+     }),
+   );

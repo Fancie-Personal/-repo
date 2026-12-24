@@ -246,6 +246,65 @@ test('both QUIC settings keep valid DNS and rule providers', () => {
   assert(enabled.rules.some(rule => rule.includes('(DST-PORT,443)') && rule.includes('(RULE-SET,cn)')));
   assert(!disabled.rules.some(rule => rule.includes('(DST-PORT,443)')));
 });
+test('service DNS policies use encrypted IP resolvers through the matching groups', () => {
+  const cfg = run();
+  references(cfg);
+  const policy = cfg.dns['nameserver-policy'];
+  const expected = {
+    youtube: 'YouTube',
+    google: 'Google',
+    ai: 'AI',
+    github: 'GitHub',
+    telegram: 'Telegram',
+    tiktok: 'TikTok',
+    twitter: 'Twitter',
+    reddit: 'Reddit',
+    meta: 'Meta',
+    line: 'Line',
+    netflix: 'Netflix',
+    cryptocurrency: 'Crypto',
+    paypal: 'PayPal',
+    patreon: 'Patreon',
+  };
+  for (const [provider, group] of Object.entries(expected)) {
+    assert.equal(cfg['rule-providers'][provider].behavior, 'domain');
+    assert.deepEqual(policy[`rule-set:${provider}`], [
+      `https://1.1.1.1/dns-query#${group}`,
+      `https://8.8.8.8/dns-query#${group}`,
+    ]);
+    assert(cfg['proxy-groups'].some(g => g.name === group), `missing DNS policy group ${group}`);
+  }
+  for (const provider of ['googlefcm', 'microsoft', 'apple', 'steam', 'emby', 'pikpak', 'spotify', 'ehentai', 'category-ads', 'google_ip']) {
+    assert(!(`rule-set:${provider}` in policy), `unexpected DNS policy ${provider}`);
+  }
+  for (const provider of ['private', 'cn', 'geolocation-cn', 'games_download_cn']) {
+    assert.deepEqual(policy[`rule-set:${provider}`], cfg.dns['direct-nameserver']);
+  }
+  const keys = Object.keys(policy);
+  assert(keys.indexOf('+.weixin.qq.com') < keys.indexOf('rule-set:youtube'));
+  assert(keys.indexOf('rule-set:youtube') < keys.indexOf('rule-set:cn'));
+  assert(!('douyin' in cfg['rule-providers']));
+  assert(!('rule-set:douyin' in policy));
+});
+test('service DNS policies honor group switches, mode and group membership', () => {
+  const full = run();
+  const directGroups = ['FCM', 'Microsoft', 'Apple', 'Steam', 'Emby', 'PikPak', 'Spotify', 'EHentai'];
+  for (const group of directGroups) {
+    assert(full['proxy-groups'].find(g => g.name === group).proxies.includes('直连'), group);
+  }
+  const disabled = run(seed(), { Google: false, YouTube: false, Telegram: false, AdBlock: false, 负载均衡: false });
+  references(disabled);
+  for (const provider of ['google', 'youtube', 'telegram', 'category-ads']) {
+    assert(!(`rule-set:${provider}` in disabled.dns['nameserver-policy']));
+  }
+  const minimal = run(seed(), { 极简国内外分流模式: true });
+  references(minimal);
+  for (const provider of ['youtube', 'google', 'ai', 'github', 'telegram', 'cryptocurrency', 'patreon']) {
+    assert(!(`rule-set:${provider}` in minimal.dns['nameserver-policy']));
+  }
+  assert.deepEqual(minimal.dns['nameserver-policy']['rule-set:cn'], minimal.dns['direct-nameserver']);
+  assert.deepEqual(minimal.dns['nameserver-policy']['+.weixin.qq.com'], minimal.dns['direct-nameserver']);
+});
 test('native WeChat IP-only uploads bypass QUIC and overseas rules', () => {
   for (const options of [{}, { 极简国内外分流模式: true }]) {
     const cfg = run(seed(), options);
