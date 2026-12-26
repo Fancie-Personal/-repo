@@ -371,11 +371,37 @@ test('upstream probes: timeout 5s, automatic-only interval and manual-first orde
     } else {
       assert.equal(group.interval, 600);
       assert.equal(group.lazy, true);
+      if (group.type === 'url-test') assert.equal(group.tolerance, 30);
     }
   }
   const manual = cfg['proxy-groups'].findIndex(g => g.name.includes('美国') && g.type === 'select');
   const auto = cfg['proxy-groups'].findIndex(g => g.name.includes('美国') && g.type === 'url-test');
   assert(manual >= 0 && auto > manual);
+});
+test('low-rate matcher distinguishes fractional x0.x names from actual low-rate nodes', () => {
+  const names = ['🇺🇸 Low 0.3x', '🇺🇸 Regular x0.7', '🇺🇸 Low 50x0', '🇺🇸 Regular 10x0.7', '🇺🇸 Trial free'];
+  const input = { proxies: names.map((name, i) => ({ name, type: 'socks5', server: `192.0.2.${i + 1}`, port: 1080 })) };
+  const cfg = run(input);
+  const low = cfg['proxy-groups'].find(g => g.name === '低倍率节点');
+  assert(low);
+  for (const name of ['🇺🇸 Low 0.3x', '🇺🇸 Low 50x0', '🇺🇸 Trial free']) assert(low.proxies.includes(name), name);
+  for (const name of ['🇺🇸 Regular x0.7', '🇺🇸 Regular 10x0.7']) assert(!low.proxies.includes(name), name);
+  references(cfg);
+});
+test('local Bilibili PCDN host mappings survive upstream cleanup and override subscription values', () => {
+  const input = seed();
+  input.hosts['+.mcdn.bilivideo.cn'] = ['203.0.113.9'];
+  const cfg = run(input);
+  references(cfg);
+  for (const [host, value] of [
+    ['+.mcdn.bilivideo.com', ['0.0.0.0']],
+    ['+.mcdn.bilivideo.cn', ['0.0.0.0']],
+    ['+.edge.mountaintoys.cn', ['0.0.0.0']],
+    ['+.h2.smtcdns.net', ['0.0.0.0']],
+  ]) {
+    assert.deepEqual(cfg.hosts[host], value, host);
+  }
+  assert.deepEqual(cfg.hosts['airport.example.com'], 'entry.example.net');
 });
 test('full mode preserves the local load-balancing group without changing default selections', () => {
   const input = () => ({
